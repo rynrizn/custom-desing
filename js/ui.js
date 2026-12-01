@@ -907,55 +907,71 @@ export class ControladorUI {
     // Menú Proyecto desplegable
     const projectBtn = document.getElementById('projectMenuBtn');
     const projectMenu = document.getElementById('projectDropdownMenu');
+    const navMoreBtn = document.getElementById('navMoreBtn');
+    const navMoreMenu = document.getElementById('navMoreMenu');
+
+    const cerrarMenuProyecto = () => {
+      if (!projectBtn || !projectMenu) return;
+      projectMenu.style.display = 'none';
+      projectBtn.setAttribute('aria-expanded', 'false');
+    };
+
+    const cerrarMenuMas = () => {
+      if (!navMoreBtn || !navMoreMenu) return;
+      navMoreMenu.style.display = 'none';
+      navMoreBtn.setAttribute('aria-expanded', 'false');
+    };
+
     if (projectBtn && projectMenu) {
       projectBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         const abierto = projectMenu.style.display === 'flex';
+        cerrarMenuMas();
         projectMenu.style.display = abierto ? 'none' : 'flex';
         projectBtn.setAttribute('aria-expanded', abierto ? 'false' : 'true');
       });
       document.addEventListener?.('click', (e) => {
         if (!projectBtn.contains(e.target) && !projectMenu.contains(e.target)) {
-          projectMenu.style.display = 'none';
-          projectBtn.setAttribute('aria-expanded', 'false');
+          cerrarMenuProyecto();
         }
       });
       document.getElementById('menuSaveProjectBtn')?.addEventListener('click', () => {
-        projectMenu.style.display = 'none';
+        cerrarMenuProyecto();
         document.getElementById('saveProjectBtn')?.click();
       });
       document.getElementById('menuOpenProjectBtn')?.addEventListener('click', () => {
-        projectMenu.style.display = 'none';
+        cerrarMenuProyecto();
         document.getElementById('openProjectBtn')?.click();
       });
       document.getElementById('menuDownloadPreviewBtn')?.addEventListener('click', () => {
-        projectMenu.style.display = 'none';
+        cerrarMenuProyecto();
         document.getElementById('downloadPreviewZipBtn')?.click();
       });
     }
 
-    // Menú Más para móvil (<= 420 px)
-    const navMoreBtn = document.getElementById('navMoreBtn');
-    const navMoreMenu = document.getElementById('navMoreMenu');
+    // Menú Más para móvil (<= 768 px)
     if (navMoreBtn && navMoreMenu) {
       navMoreBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         const abierto = navMoreMenu.style.display === 'flex';
+        cerrarMenuProyecto();
         navMoreMenu.style.display = abierto ? 'none' : 'flex';
         navMoreBtn.setAttribute('aria-expanded', abierto ? 'false' : 'true');
       });
       document.addEventListener?.('click', (e) => {
         if (!navMoreBtn.contains(e.target) && !navMoreMenu.contains(e.target)) {
-          navMoreMenu.style.display = 'none';
-          navMoreBtn.setAttribute('aria-expanded', 'false');
+          cerrarMenuMas();
         }
       });
+      document.getElementById('moreCatalogLink')?.addEventListener('click', () => {
+        cerrarMenuMas();
+      });
       document.getElementById('moreSettingsBtn')?.addEventListener('click', () => {
-        navMoreMenu.style.display = 'none';
+        cerrarMenuMas();
         document.getElementById('openSettingsBtn')?.click();
       });
       document.getElementById('moreThemeBtn')?.addEventListener('click', () => {
-        navMoreMenu.style.display = 'none';
+        cerrarMenuMas();
         this.alternarTema();
       });
     }
@@ -1655,6 +1671,7 @@ export class ControladorUI {
     document.getElementById('topShareBtn')?.addEventListener('click', () => this.abrirModalCompartirQR());
     document.getElementById('moreShareBtn')?.addEventListener('click', () => {
       document.getElementById('navMoreMenu')?.style.setProperty('display', 'none');
+      document.getElementById('navMoreBtn')?.setAttribute('aria-expanded', 'false');
       this.abrirModalCompartirQR();
     });
 

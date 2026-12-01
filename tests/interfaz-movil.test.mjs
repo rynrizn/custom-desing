@@ -196,6 +196,109 @@ assert(tourCode.includes('30% a 800%'), 'El tour debe documentar el rango de zoo
 assert(tourCode.includes('patrón plano'), 'El tour debe documentar el patrón plano de mangas');
 console.log('   ✓ Tour guiado actualizado con gestos táctiles y patrón plano de mangas');
 
+// 5. Verificando menú desplegable de 3 puntos (#navMoreBtn / #navMoreMenu) en móvil
+console.log('5. Verificando visibilidad CSS y eventos del menú de 3 puntos en móvil...');
+
+const topNavbarMatch = cssContent.match(/\.top-navbar\s*\{([^}]*)\}/);
+assert(topNavbarMatch, 'Debe existir la regla .top-navbar en css/styles.css');
+const topNavbarBlock = topNavbarMatch[1];
+assert(topNavbarBlock.includes('overflow: visible;'), '.top-navbar debe tener overflow: visible para no recortar #navMoreMenu');
+assert(!topNavbarBlock.includes('overflow: hidden;'), '.top-navbar no debe tener overflow: hidden');
+const zIndexMatch = topNavbarBlock.match(/z-index:\s*(\d+)/);
+assert(zIndexMatch && Number(zIndexMatch[1]) >= 60, '.top-navbar debe tener z-index >= 60 para quedar sobre la hoja móvil completa (z-index: 55)');
+
+// Mock con soporte de eventos para probar enlazarEventosModales y vincularEventosCompartirQR
+class EventMockElement extends MockElement {
+  constructor(id = '', className = '') {
+    super(id, className);
+    this._listeners = {};
+    this.style.setProperty = (prop, val) => { this.style[prop] = val; };
+  }
+  addEventListener(type, fn) {
+    if (!this._listeners[type]) this._listeners[type] = [];
+    this._listeners[type].push(fn);
+  }
+  contains(target) {
+    return target === this;
+  }
+  click() {
+    const evt = { target: this, stopPropagation: () => {} };
+    (this._listeners.click || []).forEach(fn => fn(evt));
+  }
+}
+
+const navElements = new Map();
+[
+  'projectMenuBtn', 'projectDropdownMenu', 'navMoreBtn', 'navMoreMenu',
+  'moreCatalogLink', 'moreShareBtn', 'moreSettingsBtn', 'moreThemeBtn',
+  'openSettingsBtn', 'settingsModalBackdrop', 'shareModalBackdrop'
+].forEach(id => navElements.set(id, new EventMockElement(id)));
+navElements.get('projectDropdownMenu').style.display = 'none';
+navElements.get('navMoreMenu').style.display = 'none';
+
+const docListeners = {};
+const prevDocument = globalThis.document;
+globalThis.document = {
+  ...prevDocument,
+  body: new EventMockElement('body'),
+  documentElement: new EventMockElement('html'),
+  getElementById: (id) => navElements.get(id) || new EventMockElement(id),
+  querySelectorAll: () => [],
+  querySelector: () => null,
+  addEventListener: (type, fn) => {
+    if (!docListeners[type]) docListeners[type] = [];
+    docListeners[type].push(fn);
+  }
+};
+
+ui.alternarTema = () => {};
+ui.abrirModalCompartirQR = () => { ui._qrOpened = true; };
+ui.enlazarEventosModales();
+ui.vincularEventosCompartirQR();
+
+const navMoreBtn = navElements.get('navMoreBtn');
+const navMoreMenu = navElements.get('navMoreMenu');
+const projectMenuBtn = navElements.get('projectMenuBtn');
+const projectMenu = navElements.get('projectDropdownMenu');
+
+// Abrir y cerrar menú de 3 puntos
+navMoreBtn.click();
+assert.strictEqual(navMoreMenu.style.display, 'flex', 'Al pulsar los 3 puntos, #navMoreMenu debe abrirse (display: flex)');
+assert.strictEqual(navMoreBtn.getAttribute('aria-expanded'), 'true', 'aria-expanded debe pasar a true al abrir');
+
+navMoreBtn.click();
+assert.strictEqual(navMoreMenu.style.display, 'none', 'Al pulsar nuevamente, #navMoreMenu debe cerrarse');
+assert.strictEqual(navMoreBtn.getAttribute('aria-expanded'), 'false', 'aria-expanded debe volver a false al cerrar');
+
+// Al abrir #navMoreMenu, debe cerrarse #projectDropdownMenu si estaba abierto
+projectMenuBtn.click();
+assert.strictEqual(projectMenu.style.display, 'flex');
+navMoreBtn.click();
+assert.strictEqual(projectMenu.style.display, 'none', 'Abrir el menú de 3 puntos debe cerrar el menú Proyecto');
+assert.strictEqual(navMoreMenu.style.display, 'flex');
+
+// Al pulsar Ajustes dentro del menú de 3 puntos, debe cerrar el menú y abrir el modal de ajustes
+navElements.get('moreSettingsBtn').click();
+assert.strictEqual(navMoreMenu.style.display, 'none', '#moreSettingsBtn debe cerrar #navMoreMenu');
+assert.strictEqual(navMoreBtn.getAttribute('aria-expanded'), 'false');
+assert(navElements.get('settingsModalBackdrop').classList.contains('open'), '#moreSettingsBtn debe abrir el modal de ajustes');
+
+// Al pulsar Compartir QR dentro del menú de 3 puntos, debe cerrar el menú y abrir QR
+navMoreBtn.click();
+navElements.get('moreShareBtn').click();
+assert.strictEqual(navMoreMenu.style.display, 'none', '#moreShareBtn debe cerrar #navMoreMenu');
+assert.strictEqual(navMoreBtn.getAttribute('aria-expanded'), 'false');
+assert.strictEqual(ui._qrOpened, true, '#moreShareBtn debe disparar abrirModalCompartirQR');
+
+// Al pulsar fuera, debe cerrarse el menú
+navMoreBtn.click();
+assert.strictEqual(navMoreMenu.style.display, 'flex');
+(docListeners.click || []).forEach(fn => fn({ target: new EventMockElement('outside') }));
+assert.strictEqual(navMoreMenu.style.display, 'none', 'Click fuera del menú debe cerrarlo');
+assert.strictEqual(navMoreBtn.getAttribute('aria-expanded'), 'false');
+
+console.log('   ✓ Visibilidad CSS y comportamiento del menú de 3 puntos validados');
+
 console.log('\n===============================================================');
 console.log('TODAS LAS PRUEBAS DE LA FASE 6 PASARON CON ÉXITO');
 console.log('===============================================================\n');
